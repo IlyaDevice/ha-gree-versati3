@@ -93,56 +93,11 @@
       "rmo_hom_tem": {
         "name": "Távoli helyiség aktuális hőmérséklete"
       },
-      "set_tem": {
-        "name": "Általános beállított hőmérséklet"
-      },
-      "fan_speed": {
-        "name": "Ventilátorsebesség"
-      },
-      "fresh_air": {
-        "name": "Frisslevegő-funkció"
-      },
-      "x_fan": {
-        "name": "X-Fan / ventilátor-utánfutás"
-      },
-      "health_function": {
-        "name": "Health / ionizátor funkció"
-      },
-      "sleep_mode": {
-        "name": "Alvó mód"
-      },
-      "display_light": {
-        "name": "Kijelző világítása"
-      },
-      "horizontal_swing": {
-        "name": "Vízszintes légterelés"
-      },
-      "vertical_swing": {
-        "name": "Függőleges légterelés"
-      },
-      "turbo_mode": {
-        "name": "Turbó mód"
-      },
-      "frost_protection": {
-        "name": "Fagyvédelem / 8 °C-os fűtés"
-      },
-      "heat_cool_type": {
-        "name": "Fűtés/hűtés típusa (nyers kód)"
-      },
       "temperature_recovery": {
         "name": "Hőmérséklet-helyreállítás jelző"
       },
-      "energy_saving": {
-        "name": "Energiatakarékos mód"
-      },
       "device_time": {
         "name": "Eszköz által jelentett idő"
-      },
-      "raw_water_return_temperature": {
-        "name": "Nyers visszatérő vízhőmérséklet-regiszter"
-      },
-      "raw_water_supply_temperature": {
-        "name": "Nyers előremenő vízhőmérséklet-regiszter"
       },
       "emergency_status": {
         "name": "Vészüzemi állapot (diagnosztika)"

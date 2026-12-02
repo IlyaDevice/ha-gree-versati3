@@ -67,24 +67,12 @@ CORE_BATCH_KEYS: Final[tuple[str, ...]] = (
     PARAM_POW,
 )
 
+# Air-conditioner parameters (fan speed, swing, health, turbo, ...) and the raw
+# AllInWatTem/AllOutWatTem registers (always 0 on Versati III) are intentionally
+# not polled: on a Versati they only produce meaningless "Off"/0 sensors.
 EXTRA_SENSOR_PARAMETERS: Final[tuple[tuple[str, str], ...]] = (
-    ("SetTem", "set_tem"),
-    ("WdSpd", "fan_speed"),
-    ("Air", "fresh_air"),
-    ("Blo", "x_fan"),
-    ("Health", "health_function"),
-    ("SwhSlp", "sleep_mode"),
-    ("Lig", "display_light"),
-    ("SwingLfRig", "horizontal_swing"),
-    ("SwUpDn", "vertical_swing"),
-    ("Tur", "turbo_mode"),
-    ("StHt", "frost_protection"),
-    ("HeatCoolType", "heat_cool_type"),
     ("TemRec", "temperature_recovery"),
-    ("SvSt", "energy_saving"),
     ("time", "device_time"),
-    ("AllInWatTem", "raw_water_return_temperature"),
-    ("AllOutWatTem", "raw_water_supply_temperature"),
     ("Emegcy", "emergency_status"),
     ("ColHtWter", "cooling_hot_water_option"),
     ("HetHtWter", "heating_hot_water_option"),
@@ -128,7 +116,6 @@ DIAGNOSTIC_SENSOR_PARAMETERS: Final[frozenset[str]] = frozenset(
         "AnFrzzRunSta",
         "SorErr",
         "CommErr",
-        "HeatCoolType",
         "ModelType",
         "TemRecB",
         "LefHom",
@@ -137,17 +124,7 @@ DIAGNOSTIC_SENSOR_PARAMETERS: Final[frozenset[str]] = frozenset(
 
 BOOLEAN_SENSOR_PARAMETERS: Final[frozenset[str]] = frozenset(
     {
-        "Air",
-        "Blo",
-        "Health",
-        "SwhSlp",
-        "Lig",
-        "SwingLfRig",
-        "SwUpDn",
-        "Tur",
-        "StHt",
         "TemRec",
-        "SvSt",
         "Emegcy",
         "ColHtWter",
         "HetHtWter",

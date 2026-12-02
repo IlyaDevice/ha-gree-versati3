@@ -93,56 +93,11 @@
       "rmo_hom_tem": {
         "name": "Remote Indoor temperature"
       },
-      "set_tem": {
-        "name": "Generic set temperature"
-      },
-      "fan_speed": {
-        "name": "Fan speed"
-      },
-      "fresh_air": {
-        "name": "Fresh-air function"
-      },
-      "x_fan": {
-        "name": "X-Fan / fan after-run"
-      },
-      "health_function": {
-        "name": "Health / ionizer function"
-      },
-      "sleep_mode": {
-        "name": "Sleep mode"
-      },
-      "display_light": {
-        "name": "Display light"
-      },
-      "horizontal_swing": {
-        "name": "Horizontal swing"
-      },
-      "vertical_swing": {
-        "name": "Vertical swing"
-      },
-      "turbo_mode": {
-        "name": "Turbo mode"
-      },
-      "frost_protection": {
-        "name": "Frost protection / 8 °C heating"
-      },
-      "heat_cool_type": {
-        "name": "Heat/cool type (raw code)"
-      },
       "temperature_recovery": {
         "name": "Temperature recovery flag"
       },
-      "energy_saving": {
-        "name": "Energy-saving mode"
-      },
       "device_time": {
         "name": "Device-reported time"
-      },
-      "raw_water_return_temperature": {
-        "name": "Raw water return temperature register"
-      },
-      "raw_water_supply_temperature": {
-        "name": "Raw water supply temperature register"
       },
       "emergency_status": {
         "name": "Emergency operation status (diagnostic)"
