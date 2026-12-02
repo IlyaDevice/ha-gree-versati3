@@ -15,7 +15,7 @@ from Crypto.Util.Padding import pad, unpad
 
 from homeassistant.exceptions import HomeAssistantError
 
-from .constants import DEFAULT_MAX_DATAGRAM_BYTES
+from .constants import CORE_BATCH_KEYS, DEFAULT_MAX_DATAGRAM_BYTES, TEMPERATURE_SENSORS
 
 ENCRYPTION_ECB = "ECB"
 ENCRYPTION_GCM = "GCM"
@@ -50,6 +50,8 @@ class GreeVersatiProtocolClient:
         self._retries = retries
         self._key_bytes = self._validate_key(key)
         self._preferred_encryption: str | None = None
+        self._preferred_get_payload: int | None = None
+        self._preferred_set_payload: int | None = None
 
     @staticmethod
     def validate_key_string(key: str) -> bool:
@@ -70,12 +72,59 @@ class GreeVersatiProtocolClient:
             return {}
 
         _LOGGER.debug(
-            "Requesting keys from device_id=%s host=%s: %s",
+            "Requesting %s parameters using grouped core/temperature requests and sequential extras from device_id=%s host=%s",
+            len(keys),
             self._device_id,
             self._host,
-            keys,
         )
 
+        values: dict[str, Any] = {}
+        remaining = list(dict.fromkeys(keys))
+
+        core_keys = [key for key in remaining if key in CORE_BATCH_KEYS]
+        if len(core_keys) > 1:
+            values.update(await self._async_get_group_with_fallback(core_keys))
+            remaining = [key for key in remaining if key not in core_keys]
+
+        for _, hi_key, lo_key in TEMPERATURE_SENSORS:
+            pair = [key for key in (hi_key, lo_key) if key in remaining]
+            if len(pair) == 2:
+                values.update(await self._async_get_group_with_fallback(pair))
+                remaining = [key for key in remaining if key not in pair]
+
+        for key in remaining:
+            values.update(await self._async_get_single(key))
+        return values
+
+    async def _async_get_group_with_fallback(self, keys: list[str]) -> dict[str, Any]:
+        """Fetch a group together, falling back to individual requests if needed."""
+        try:
+            values = await self._async_get_parameters(keys, batch=True)
+        except GreeVersatiClientError as err:
+            _LOGGER.debug(
+                "Grouped request failed for %s keys on device_id=%s; retrying individually: %s",
+                len(keys),
+                self._device_id,
+                err,
+            )
+            values = {}
+
+        missing_keys = [key for key in keys if key not in values]
+        for key in missing_keys:
+            values.update(await self._async_get_single(key))
+        return values
+
+    async def _async_get_single(self, key: str) -> dict[str, Any]:
+        """Fetch one parameter using all supported protocol fallbacks."""
+        return await self._async_get_parameters([key])
+
+    async def _async_get_parameters(
+        self,
+        keys: list[str],
+        *,
+        batch: bool = False,
+    ) -> dict[str, Any]:
+        """Fetch parameters using compatible request formats."""
         # Request format mirrors known working client behavior for Versati:
         # prefer `cols` + `mac`, then fallback to `opt` variants for compatibility.
         attempts: tuple[dict[str, Any], ...] = (
@@ -86,19 +135,43 @@ class GreeVersatiProtocolClient:
         )
 
         last_error: GreeVersatiClientError | None = None
-        for encryption in self._candidate_encryptions():
-            for payload in attempts:
+        payload_order = list(range(len(attempts)))
+        if self._preferred_get_payload is not None:
+            payload_order.remove(self._preferred_get_payload)
+            payload_order.insert(0, self._preferred_get_payload)
+
+        encryptions = self._candidate_encryptions()
+        if batch and self._preferred_encryption is not None:
+            encryptions = (self._preferred_encryption,)
+        if batch and self._preferred_get_payload is not None:
+            payload_order = [self._preferred_get_payload]
+        elif batch:
+            payload_order = [payload_order[0]]
+
+        for encryption in encryptions:
+            for payload_index in payload_order:
+                payload = attempts[payload_index]
                 try:
                     request = self._build_outer_message(payload, encryption)
-                    response = await self._async_request(request, encryption)
+                    is_preferred = (
+                        encryption == self._preferred_encryption
+                        and payload_index == self._preferred_get_payload
+                    )
+                    response = await self._async_request(
+                        request,
+                        encryption,
+                        retries=self._retries if is_preferred and not batch else 0,
+                    )
                     values = self._extract_values(response)
                     if values:
                         _LOGGER.debug(
-                            "Received values using encryption=%s from device_id=%s",
+                            "Received %s parameters using encryption=%s from device_id=%s",
+                            len([key for key in keys if key in values]),
                             encryption,
                             self._device_id,
                         )
                         self._preferred_encryption = encryption
+                        self._preferred_get_payload = payload_index
                         return {key: values[key] for key in keys if key in values}
                 except GreeVersatiClientError as err:
                     _LOGGER.debug(
@@ -113,7 +186,9 @@ class GreeVersatiProtocolClient:
         if last_error is not None:
             raise last_error
 
-        raise GreeVersatiClientError("Device response did not include requested values")
+        raise GreeVersatiClientError(
+            "Device response did not include requested values"
+        )
 
     async def async_set(self, params: dict[str, Any]) -> None:
         """Set one or more parameters on the device."""
@@ -149,17 +224,32 @@ class GreeVersatiProtocolClient:
             },
         )
         last_error: GreeVersatiClientError | None = None
+        payload_order = list(range(len(payloads)))
+        if self._preferred_set_payload is not None:
+            payload_order.remove(self._preferred_set_payload)
+            payload_order.insert(0, self._preferred_set_payload)
+
         for encryption in self._candidate_encryptions():
-            for payload in payloads:
+            for payload_index in payload_order:
+                payload = payloads[payload_index]
                 try:
                     request = self._build_outer_message(payload, encryption)
-                    response = await self._async_request(request, encryption)
+                    is_preferred = (
+                        encryption == self._preferred_encryption
+                        and payload_index == self._preferred_set_payload
+                    )
+                    response = await self._async_request(
+                        request,
+                        encryption,
+                        retries=self._retries if is_preferred else 0,
+                    )
                     status = response.get("r")
                     if isinstance(status, int) and status not in (0, 200):
                         raise GreeVersatiClientError(
                             f"Device returned error code: {status}"
                         )
                     self._preferred_encryption = encryption
+                    self._preferred_set_payload = payload_index
                     return
                 except GreeVersatiClientError as err:
                     _LOGGER.debug(
@@ -247,11 +337,17 @@ class GreeVersatiProtocolClient:
                 "Failed to decrypt and parse response pack"
             ) from err
 
-    async def _async_request(self, message: str, encryption: str) -> dict[str, Any]:
+    async def _async_request(
+        self,
+        message: str,
+        encryption: str,
+        retries: int | None = None,
+    ) -> dict[str, Any]:
         payload = message.encode("utf-8")
         last_error: Exception | None = None
+        attempt_count = (self._retries if retries is None else retries) + 1
 
-        for _attempt in range(self._retries + 1):
+        for _attempt in range(attempt_count):
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.setblocking(False)
             try:
@@ -266,7 +362,7 @@ class GreeVersatiProtocolClient:
                 _LOGGER.debug(
                     "UDP attempt %s/%s failed for host=%s port=%s encryption=%s: %r (%s)",
                     _attempt + 1,
-                    self._retries + 1,
+                    attempt_count,
                     self._host,
                     self._port,
                     encryption,
@@ -278,7 +374,7 @@ class GreeVersatiProtocolClient:
                 sock.close()
 
         raise GreeVersatiClientError(
-            f"No valid response from device after {self._retries + 1} attempts"
+            f"No valid response from device after {attempt_count} attempts"
         ) from last_error
 
     def _parse_response(self, response_bytes: bytes, encryption: str) -> dict[str, Any]:

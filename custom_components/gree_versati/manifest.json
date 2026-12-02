@@ -1,15 +1,19 @@
 {
   "domain": "gree_versati",
   "name": "Gree Versati 3 Local",
-  "version": "0.1.5",
-  "documentation": "https://github.com/sarunasr/ha-gree-versati3",
-  "issue_tracker": "https://github.com/sarunasr/ha-gree-versati3/issues",
+  "categories": [
+    "climate.heat_pumps_air_conditioning"
+  ],
   "codeowners": [
-    "@sarunasr"
+    "@IlyaDevice"
   ],
   "config_flow": true,
+  "documentation": "https://github.com/IlyaDevice/ha-gree-versati3",
+  "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/IlyaDevice/ha-gree-versati3/issues",
   "requirements": [
     "pycryptodome==3.21.0"
-  ]
+  ],
+  "version": "0.2.0"
 }

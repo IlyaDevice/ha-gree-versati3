@@ -1,4 +1,4 @@
-"""The Gree Versati integration."""
+"""The Gree Versati Local integration."""
 
 from __future__ import annotations
 

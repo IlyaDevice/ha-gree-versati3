@@ -2,6 +2,14 @@
 
 Custom Home Assistant integration for local LAN control of a Gree Versati 3 heat pump over the device UDP JSON protocol.
 
+> **Fork notes (IlyaDevice):** this fork keeps the original `gree_versati` domain
+> (so existing config entries and entity IDs keep working) and ports the features of
+> [`hunited/ha-gree-versati3-extended`](https://github.com/hunited/ha-gree-versati3-extended)
+> (MIT): measured water/tank/room temperatures decoded from Hi/Lo registers, room
+> heating/cooling setpoints (`HeHomTemSet`/`CoHomTemSet`), quiet mode, diagnostic
+> sensors, batched polling with retry. Fork-specific: Hi/Lo pairs that decode to
+> −30.0 °C (Hi=70, Lo=0 — sensor not fitted) are reported as unavailable.
+
 This integration is inspired by protocol behavior observed in [`tomikaa87/gree-remote`](https://github.com/tomikaa87/gree-remote), but implemented from scratch in this repository without vendoring or subprocess calls.
 
 ## Features
