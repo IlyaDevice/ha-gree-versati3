@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 - 2026-12-06
+
+- Power, quiet mode and operation mode now update their state right after the
+  device accepts a command instead of waiting 10-15 s for the debounced refresh.
+  Automations can switch the unit off, change the mode and switch it back on
+  without waiting, and the mode-change guard no longer sees a stale power state.
+
 ## 0.1.13 - 2026-11-16
 
 - Prepared the integration for the Home Assistant Marketplace with a heat-pump

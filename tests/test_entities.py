@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.gree_versati.constants import (
     BOOLEAN_SENSOR_PARAMETERS,
@@ -21,6 +22,7 @@ from custom_components.gree_versati.constants import (
     PARAM_HE_WAT_OUT_TEM_SET,
     PARAM_MOD,
     PARAM_POW,
+    PARAM_QUIET,
     PARAM_WAT_BOX_TEM_SET,
     POLL_KEYS,
 )
@@ -37,7 +39,10 @@ from custom_components.gree_versati.number import (
     GreeVersatiSetpointNumber,
 )
 from custom_components.gree_versati.select import GreeVersatiModeSelect
-from custom_components.gree_versati.switch import GreeVersatiPowerSwitch
+from custom_components.gree_versati.switch import (
+    GreeVersatiPowerSwitch,
+    GreeVersatiQuietSwitch,
+)
 from custom_components.gree_versati.switch import _parse_switch_state
 
 
@@ -245,3 +250,63 @@ def test_diagnostic_entities_are_disabled_by_default() -> None:
         for description in EXTRA_SENSOR_DESCRIPTIONS
         if description.param_key not in DIAGNOSTIC_SENSOR_PARAMETERS
     )
+
+
+@pytest.mark.parametrize(
+    ("switch_class", "parameter"),
+    [(GreeVersatiPowerSwitch, PARAM_POW), (GreeVersatiQuietSwitch, PARAM_QUIET)],
+)
+@pytest.mark.parametrize(("method", "value"), [("async_turn_on", 1), ("async_turn_off", 0)])
+def test_switch_write_updates_state_without_immediate_refresh(
+    switch_class: type, parameter: str, method: str, value: int
+) -> None:
+    coordinator = MagicMock()
+    coordinator.data = {parameter: 1 - value, PARAM_MOD: 1}
+    client = MagicMock()
+    client.async_set = AsyncMock()
+    entity = switch_class(coordinator, "device", client)
+
+    asyncio.run(getattr(entity, method)())
+
+    client.async_set.assert_awaited_once_with({parameter: value})
+    coordinator.async_set_updated_data.assert_called_once_with(
+        {parameter: value, PARAM_MOD: 1}
+    )
+    coordinator.async_request_refresh.assert_not_called()
+
+
+def test_mode_write_updates_state_without_immediate_refresh() -> None:
+    coordinator = MagicMock()
+    coordinator.data = {PARAM_POW: 0, PARAM_MOD: MODE_OPTIONS["heat"]}
+    client = MagicMock()
+    client.async_set = AsyncMock()
+    entity = GreeVersatiModeSelect(coordinator, "device", client)
+
+    asyncio.run(entity.async_select_option("heat_hot_water"))
+
+    client.async_set.assert_awaited_once_with({PARAM_MOD: MODE_OPTIONS["heat_hot_water"]})
+    coordinator.async_set_updated_data.assert_called_once_with(
+        {PARAM_POW: 0, PARAM_MOD: MODE_OPTIONS["heat_hot_water"]}
+    )
+    coordinator.async_request_refresh.assert_not_called()
+
+
+def test_mode_change_after_local_power_off_is_allowed() -> None:
+    """Power off then mode change must work without waiting for a poll."""
+    coordinator = MagicMock()
+    coordinator.data = {PARAM_POW: 1, PARAM_MOD: MODE_OPTIONS["heat"]}
+    coordinator.async_set_updated_data.side_effect = lambda data: setattr(
+        coordinator, "data", data
+    )
+    client = MagicMock()
+    client.async_set = AsyncMock()
+    power = GreeVersatiPowerSwitch(coordinator, "device", client)
+    mode = GreeVersatiModeSelect(coordinator, "device", client)
+
+    with pytest.raises(HomeAssistantError):
+        asyncio.run(mode.async_select_option("hot_water"))
+
+    asyncio.run(power.async_turn_off())
+    asyncio.run(mode.async_select_option("hot_water"))
+
+    assert coordinator.data == {PARAM_POW: 0, PARAM_MOD: MODE_OPTIONS["hot_water"]}

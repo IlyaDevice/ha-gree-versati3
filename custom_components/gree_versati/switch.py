@@ -62,6 +62,19 @@ async def async_setup_entry(
     )
 
 
+
+def _set_local_value(
+    coordinator: GreeVersatiCoordinator, parameter: str, value: int
+) -> None:
+    """Store an accepted command value without waiting for the next poll.
+
+    An immediate refresh is debounced by the coordinator and may arrive 10-15 s
+    later (or briefly report the old value), so the state is updated locally.
+    """
+    updated_data = dict(coordinator.data or {})
+    updated_data[parameter] = value
+    coordinator.async_set_updated_data(updated_data)
+
 class GreeVersatiPowerSwitch(GreeVersatiEntity, SwitchEntity):
     """Power control switch."""
 
@@ -91,12 +104,12 @@ class GreeVersatiPowerSwitch(GreeVersatiEntity, SwitchEntity):
     async def async_turn_on(self, **kwargs: object) -> None:
         """Turn on power."""
         await self._client.async_set({PARAM_POW: 1})
-        await self.coordinator.async_request_refresh()
+        _set_local_value(self.coordinator, PARAM_POW, 1)
 
     async def async_turn_off(self, **kwargs: object) -> None:
         """Turn off power."""
         await self._client.async_set({PARAM_POW: 0})
-        await self.coordinator.async_request_refresh()
+        _set_local_value(self.coordinator, PARAM_POW, 0)
 
 
 class GreeVersatiQuietSwitch(GreeVersatiEntity, SwitchEntity):
@@ -132,9 +145,9 @@ class GreeVersatiQuietSwitch(GreeVersatiEntity, SwitchEntity):
     async def async_turn_on(self, **kwargs: object) -> None:
         """Turn on quiet mode."""
         await self._client.async_set({PARAM_QUIET: 1})
-        await self.coordinator.async_request_refresh()
+        _set_local_value(self.coordinator, PARAM_QUIET, 1)
 
     async def async_turn_off(self, **kwargs: object) -> None:
         """Turn off quiet mode."""
         await self._client.async_set({PARAM_QUIET: 0})
-        await self.coordinator.async_request_refresh()
+        _set_local_value(self.coordinator, PARAM_QUIET, 0)

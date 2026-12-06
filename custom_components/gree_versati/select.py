@@ -90,5 +90,10 @@ class GreeVersatiModeSelect(GreeVersatiEntity, SelectEntity):
         if power_is_on:
             raise HomeAssistantError("Turn off the unit before changing mode")
 
-        await self._client.async_set({PARAM_MOD: _MODE_BY_LABEL[option]})
-        await self.coordinator.async_request_refresh()
+        mode_value = _MODE_BY_LABEL[option]
+        await self._client.async_set({PARAM_MOD: mode_value})
+
+        # Do not wait for the debounced refresh: store the accepted mode locally.
+        updated_data = dict(self.coordinator.data or {})
+        updated_data[PARAM_MOD] = mode_value
+        self.coordinator.async_set_updated_data(updated_data)
